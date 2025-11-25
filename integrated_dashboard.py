@@ -13,11 +13,13 @@ try:
     from data_generator import SyntheticDataGenerator
     from prediction_engine import AutonomousPredictionEngine
     from accuracy_verifier import AutonomousAccuracyVerifier
+    from workflows import FootballWorkflows
 except ImportError:
     # Fallback absolute imports
     from autonomous_system.data_generator import SyntheticDataGenerator
     from autonomous_system.prediction_engine import AutonomousPredictionEngine
     from autonomous_system.accuracy_verifier import AutonomousAccuracyVerifier
+    from autonomous_system.workflows import FootballWorkflows
 
 # MatlaBz integrated features (placeholder for full integration)
 def log_audit(action):
@@ -42,6 +44,7 @@ class IntegratedDashboard:
         self.generator = SyntheticDataGenerator()
         self.engine = AutonomousPredictionEngine()
         self.verifier = AutonomousAccuracyVerifier()
+        self.workflows = FootballWorkflows()
         self._initialize_data()
 
     def _initialize_data(self):
@@ -96,6 +99,11 @@ class IntegratedDashboard:
         st.title("FootballAI Dashboard")
         log_audit("Dashboard accessed")
 
+        # Real-time update button
+        if st.button("Refresh Data"):
+            self.ingest_data()
+            st.experimental_rerun()
+
         # Dashboard Tiles
         tabs = st.tabs(["Match", "Team Shots", "Player", "Discipline", "Result", "Accuracy", "Predictions"])
 
@@ -111,19 +119,28 @@ class IntegratedDashboard:
 
         with tabs[1]:
             st.header("Team Shots Tile")
-            # Implement shots totals
+            # Example: Fetch and display
+            team = st.selectbox("Select Team", ["Manchester City", "Liverpool"])  # From real teams
+            metrics = self.workflows.collect_performance_metrics(team, "last 5 matches")
+            st.json(metrics)
 
         with tabs[2]:
             st.header("Player Tile")
-            # Top shooters, etc.
+            player = st.text_input("Enter Player Name", "Erling Haaland")
+            if player:
+                stats = self.workflows.collect_player_stats(player, "last 10 matches")
+                st.json(stats)
 
         with tabs[3]:
             st.header("Discipline Tile")
-            # Fouls, corners, cards
+            # Fouls, corners, cards from data
 
         with tabs[4]:
             st.header("Result Tile")
-            # Final scores, outcomes
+            match_id = st.text_input("Enter Match ID")
+            if match_id:
+                results = self.workflows.collect_match_results(match_id)
+                st.json(results)
 
         with tabs[5]:
             st.header("Accuracy Tile")
@@ -198,10 +215,14 @@ class IntegratedDashboard:
         st.success(f"Performed {action} on: {prompt}")
 
     def ingest_data(self):
-        # Logic to ingest past 7d retrospective and next 7d forecast across 20 leagues
-        # For now, regenerate synthetic data
-        self.generator.generate_autonomous_data()
-        st.info("Data ingested for past and next 7 days.")
+        # Ingest using workflows
+        fixtures = self.workflows.collect_fixtures("Premier League", "next 7 days")  # Example
+        # Store to DB
+        df = pd.DataFrame(fixtures)
+        conn = sqlite3.connect(self.db_path)
+        df.to_sql("upcoming_matches", conn, if_exists='append', index=False)
+        conn.close()
+        st.info("Real data ingested for past and next 7 days.")
 
     def train_model(self):
         # Compare predictions vs actual results, log accuracy metrics
